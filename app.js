@@ -174,6 +174,7 @@ function openingNow(p,at=new Date()){
  return unknown?'unknown':'closed';
 }
 async function availabilityFor(p){
+ if(Number.isFinite(p.utcOffsetMinutes))return p;
  const d=new state.Place({id:p.id,requestedLanguage:'zh-TW',requestedRegion:'TW'});
  await timeout(d.fetchFields({fields:['currentOpeningHours','utcOffsetMinutes','businessStatus','priceRange','priceLevel']}));return d;
 }
@@ -203,7 +204,7 @@ async function pickOne(version,max){
   const finalPrice=details?priceInfo(details):price;
   if(!withinBudget(finalPrice,max,state.allowUnknown)){state.attempted.add(p.id);priceRejected++;continue;}
   state.seen.add(p.id);state.current=p;state.lastCategory=categoryOf(p);renderPlace(p,details,finalPrice,detailsFailed,max);
-  const warning=$('#result-panel .result-content');
+  const warning=$('#result-panel .result-info')||$('#result-panel .result-content');
   if(warning){const note=document.createElement('p');note.className='source-note';note.textContent='營業狀態檢查於 '+new Date().toLocaleTimeString('zh-TW',{hour:'2-digit',minute:'2-digit'})+'，依店家當地時區；臨時異動以店家為準。';warning.appendChild(note);}
   msg(detailsFailed?'已確認營業中的餐廳；照片與評分暫時載入失敗。':'已確認營業中與參考價位，可按「換一家」');return;
  }
@@ -225,7 +226,7 @@ function renderPlace(p,d,price,failed,max){
  const priceText='Google 參考消費：'+price.label+(max!==Infinity&&!price.known?' · 本次允許價格未知':max!==Infinity?' · 區間上限符合設定（非菜單核價）':'');
  const link=mapURL(p.location.lat(),p.location.lng())+'&query_place_id='+encodeURIComponent(p.id);
  $('#result-subtitle').textContent='本輪 '+state.fetched.length+' 間候選中，依餐點方向、料理與距離推薦';
- $('#result-panel').className='result-panel';$('#result-panel').innerHTML=`<div class="result-visual"><img id="place-photo" class="is-illustration" src="${illustration}" alt="店面插畫，非店家實拍"><span id="photo-caption" class="visual-caption">${failed?'照片暫時無法載入，先顯示插畫':'店家未提供照片時顯示插畫'}</span><div id="photo-authors" class="photo-attribution"></div></div><div class="result-content"><span class="result-kicker">TODAY'S SUGGESTION</span><h3 class="result-name">${escapeHTML(p.displayName)}</h3><div class="result-meta"><span>${escapeHTML(rating)}</span><span>距離約 ${escapeHTML(dist)}（直線）</span><span>目前營業中（依 Google 時間資料）</span></div><p class="result-details">${escapeHTML(p.formattedAddress||'地址未提供，請查看 Google 地圖')}</p><div class="result-price">${escapeHTML(priceText)}</div><div class="result-note"><strong>為什麼推薦這間？</strong><p>${escapeHTML(reasons.join('；'))}</p></div>${tasteMissing?'<p class="retry-note">'+escapeHTML(tasteMissing)+'</p>':''}<p class="result-disclaimer">價格來自 Google 參考消費區間，未核實菜單；不保證實際點餐總額。低消、服務費及臨時營業變更請向店家確認。</p><section class="review-panel" aria-label="Google 評論重點"><strong>評論重點</strong><p class="source-note">僅依 Google 回傳的部分評論整理，不代表所有顧客意見。</p><button class="button" id="load-reviews-btn">載入評論重點</button><div id="review-content" aria-live="polite"></div></section><div class="result-actions"><button class="button" id="next-btn">這間先不要，換一家 ↻</button><a class="button button-green" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.location.lat()+','+p.location.lng())}&destination_place_id=${encodeURIComponent(p.id)}&travelmode=walking">就吃這家！帶我去 ↗</a><a class="button" target="_blank" rel="noopener noreferrer" href="${escapeHTML(link)}">看照片與評論 ↗</a></div><p class="source-note">餐廳資料、評分與照片來源：Google Maps<br>${sourceNotes(p)} ${d?sourceNotes(d):''}</p></div>`;
+ $('#result-panel').className='result-panel';$('#result-panel').innerHTML=`<div class="result-visual"><img id="place-photo" class="is-illustration" src="${illustration}" alt="店面插畫，非店家實拍"><span id="photo-caption" class="visual-caption">${failed?'照片暫時無法載入，先顯示插畫':'店家未提供照片時顯示插畫'}</span><div id="photo-authors" class="photo-attribution"></div></div><div class="result-content"><span class="result-kicker">TODAY'S SUGGESTION</span><h3 class="result-name">${escapeHTML(p.displayName)}</h3><div class="result-meta"><span>${escapeHTML(rating)}</span><span>距離約 ${escapeHTML(dist)}（直線）</span><span>目前營業中（依 Google 時間資料）</span></div><p class="result-details">${escapeHTML(p.formattedAddress||'地址未提供，請查看 Google 地圖')}</p><div class="result-price">${escapeHTML(priceText)}</div><div class="result-note"><strong>為什麼推薦這間？</strong><p>${escapeHTML(reasons.join('；'))}</p></div>${tasteMissing?'<p class="retry-note">'+escapeHTML(tasteMissing)+'</p>':''}<div class="result-actions"><button class="button" id="next-btn">這間先不要，換一家 ↻</button><a class="button button-green" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(p.location.lat()+','+p.location.lng())}&destination_place_id=${encodeURIComponent(p.id)}&travelmode=walking">就吃這家！帶我去 ↗</a><a class="button" target="_blank" rel="noopener noreferrer" href="${escapeHTML(link)}">看照片與評論 ↗</a></div><section class="review-panel" aria-label="Google 評論重點"><strong>評論重點</strong><p class="source-note">僅依 Google 回傳的部分評論整理，不代表所有顧客意見。</p><button class="button" id="load-reviews-btn">載入評論重點</button><div id="review-content" aria-live="polite"></div></section><details class="result-info"><summary>ⓘ 資料說明</summary><p class="result-disclaimer">價格來自 Google 參考消費區間，未核實菜單；不保證實際點餐總額。低消、服務費及臨時營業變更請向店家確認。</p><p class="source-note">餐廳資料、評分與照片來源：Google Maps<br>${sourceNotes(p)} ${d?sourceNotes(d):''}</p></details></div>`;
  $('#next-btn').addEventListener('click',recommend);
  $('#load-reviews-btn').addEventListener('click',()=>loadReviewTopics(p,state.version));
  if(d?.photos?.length){
@@ -291,6 +292,14 @@ function searchPlans(){
  if(state.occasion==='late')choices=state.intent==='any'?['宵夜']:choices.map(t=>'宵夜 '+t);
  return [...new Set(choices.map(term=>[cuisine,term].filter(Boolean).join(' ')))];
 }
+function showLoading(){
+ const t=['正在翻菜單…','問問附近的老饕…','幫你看看誰還開著…','快決定了…'];
+ $('#result-panel').className='result-panel empty is-loading';
+ $('#result-panel').innerHTML='<div class="empty-illustration"><img src="'+illustration+'" alt=""></div><div class="empty-message"><h3 id="loading-text" aria-hidden="true">'+t[0]+'</h3><p>正在為你挑選，請稍候</p></div>';
+ $('#result-subtitle').textContent='正在為你挑選…';
+ $('#results').scrollIntoView({behavior:'smooth',block:'start'});
+ let i=0;clearInterval(state.loadTimer);state.loadTimer=setInterval(()=>{const el=$('#loading-text');if(!el){clearInterval(state.loadTimer);return;}el.textContent=t[++i%t.length];},1600);
+}
 async function recommend(){
  if(!requireGoogle()||state.busy)return;
  if(!state.point){msg('請先定位、輸入地址或確認地圖選點');$('#location').scrollIntoView({behavior:'smooth'});return;}
@@ -299,19 +308,16 @@ async function recommend(){
  const point={...state.point},radius=state.radius,version=state.version,plans=searchPlans(),batch=state.searchBatch||0;
  const start=(batch*3)%plans.length,queries=[];for(let i=0;i<Math.min(3,plans.length);i++)queries.push(plans[(start+i)%plans.length]);
  const key=JSON.stringify([point.lat,point.lng,radius,queries,batch]);
- state.busy=true;$('#recommend-btn').disabled=true;const next=$('#next-btn');if(next)next.disabled=true;
+ state.busy=true;$('#recommend-btn').disabled=true;const next=$('#next-btn');if(next)next.disabled=true;showLoading();
  try{
   if(state.queryKey!==key||Date.now()-state.queryAt>60000){
    msg('正在依你的偏好搜尋目前營業中的店家…');
    const found=[],errors=[];
    const circle={center:{lat:point.lat,lng:point.lng},radius};
-   for(const query of queries){
-    if(version!==state.version)return;
-    try{
-     const {places}=await timeout(state.Place.searchByText({fields:['id','displayName','location','formattedAddress','types','businessStatus'],textQuery:query,isOpenNow:true,locationBias:circle,...(state.occasion==='tea'?{}:{includedType:'restaurant'}),useStrictTypeFiltering:false,maxResultCount:20,language:'zh-TW',region:'TW'}),20000);
+   await Promise.all(queries.map(async query=>{try{
+     const {places}=await timeout(state.Place.searchByText({fields:['id','displayName','location','formattedAddress','types','businessStatus','currentOpeningHours','utcOffsetMinutes','priceRange','priceLevel'],textQuery:query,isOpenNow:true,locationBias:circle,...(state.occasion==='tea'?{}:{includedType:'restaurant'}),useStrictTypeFiltering:false,maxResultCount:20,language:'zh-TW',region:'TW'}),20000);
      found.push(...(places||[]));
-    }catch(e){errors.push(e);}
-   }
+    }catch(e){errors.push(e);}}));if(version!==state.version)return;
    if(version!==state.version)return;if(!found.length&&errors.length)throw errors[0];
    const unique=new Map();
    for(const p of found){if(!p.location||p.businessStatus==='CLOSED_PERMANENTLY'||p.businessStatus==='CLOSED_TEMPORARILY')continue;p.distance=distance(point,{lat:p.location.lat(),lng:p.location.lng()});if(p.distance<=radius&&!unique.has(p.id))unique.set(p.id,p);}
@@ -323,7 +329,7 @@ async function recommend(){
   }
   if(version===state.version)await pickOne(version,max);
  }catch(e){if(version===state.version){state.queryKey='';showEmpty('搜尋服務暫時無法使用','請稍後再試；查詢失敗不代表附近沒有餐廳');msg('Google 搜尋或營業資訊查詢失敗，請稍後重試');}}
- finally{state.busy=false;$('#recommend-btn').disabled=false;const n=$('#next-btn');if(n)n.disabled=false;if(version!==state.version)msg('條件或位置已變更，請重新推薦');}
+ finally{if($('#result-panel.is-loading'))showEmpty('條件或位置已變更','請按「今天吃這間」重新推薦');state.busy=false;$('#recommend-btn').disabled=false;const n=$('#next-btn');if(n)n.disabled=false;if(version!==state.version)msg('條件或位置已變更，請重新推薦');}
 }
 $('#recommend-btn').addEventListener('click',recommend);
 
