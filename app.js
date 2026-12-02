@@ -8,8 +8,8 @@ const msg=t=>$('#app-message').textContent=t;
 const configMsg=t=>$('#google-status').textContent=t;
 const mapURL=(lat,lon)=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(lat+','+lon);
 const distance=(a,b)=>{const d=Math.PI/180,x=(b.lat-a.lat)*d,y=(b.lng-a.lng)*d,z=Math.sin(x/2)**2+Math.cos(a.lat*d)*Math.cos(b.lat*d)*Math.sin(y/2)**2;return 6371000*2*Math.asin(Math.min(1,Math.sqrt(z)));};
-function requireGoogle(){if(state.ready)return true;msg('地圖尚未就緒，請稍候；若持續無法載入，請查看上方提示');return false;}
-window.gm_authFailure=()=>{state.ready=false;state.busy=false;$('#recommend-btn').disabled=false;configMsg('Google 驗證失敗：請確認網站限制、API 啟用狀態與計費帳戶。修正後重新整理。');$('#map-fallback').classList.remove('hidden');};
+function requireGoogle(){if(state.ready)return true;msg('地圖還在載入中，請稍候再按一次');return false;}
+window.gm_authFailure=()=>{state.ready=false;state.busy=false;$('#recommend-btn').disabled=false;console.error('Google Maps 驗證失敗：請確認金鑰的網站限制、API 啟用狀態與計費帳戶');configMsg('地圖服務暫時無法使用，請稍後重新整理頁面再試。');$('#map-fallback').classList.remove('hidden');};
 function timeout(promise,ms=15000){return new Promise((resolve,reject)=>{const id=setTimeout(()=>reject(new Error('連線逾時，請稍後重試')),ms);Promise.resolve(promise).then(v=>{clearTimeout(id);resolve(v)},e=>{clearTimeout(id);reject(e)});});}
 window.initGoogleTest=async()=>{
  try{
@@ -17,21 +17,21 @@ window.initGoogleTest=async()=>{
   state.geocoder=new Geocoder();state.Place=Place;
   state.map=new Map($('#inline-map'),{center:state.point||{lat:25.033,lng:121.5654},zoom:15,mapId:'DEMO_MAP_ID',mapTypeControl:false,streetViewControl:false,fullscreenControl:true,clickableIcons:false,gestureHandling:'greedy'});
   state.marker=new AdvancedMarkerElement({map:state.map,position:state.point||{lat:25.033,lng:121.5654},title:'搜尋位置'});
-  state.map.addListener('center_changed',()=>{const c=state.map.getCenter();state.marker.position=c;$('#map-preview-status').textContent='候選位置：'+c.lat().toFixed(5)+', '+c.lng().toFixed(5)+'（按確認套用）';});
+  state.map.addListener('center_changed',()=>{const c=state.map.getCenter();state.marker.position=c;$('#map-preview-status').textContent='候選位置：'+c.lat().toFixed(5)+', '+c.lng().toFixed(5)+'（按「選取圖釘位置」套用）';});
   state.map.addListener('click',e=>state.map.panTo(e.latLng));
   state.ready=true;configMsg('地圖已就緒，請設定搜尋位置');
   if(state.point)resolveAddress(state.point);msg('Google 已連接，請先設定位置');
- }catch(e){configMsg('Google 元件載入失敗，請檢查 API 設定並重新整理。');$('#map-fallback').classList.remove('hidden');}
+ }catch(e){console.error('Google 元件載入失敗，請檢查 API 設定');configMsg('地圖元件載入失敗，請重新整理頁面再試。');$('#map-fallback').classList.remove('hidden');}
 };
 function bootGoogle(){
  const key=String(window.NI_CHI_SHA_CONFIG?.googleMapsApiKey||'').trim();
- if(!key||key==='YOUR_GOOGLE_MAPS_API_KEY'){configMsg('網站尚未完成地圖設定，請站長在 config.js 填入網站金鑰後重新上傳。');$('#map-fallback').classList.remove('hidden');return;}
+ if(!key||key==='YOUR_GOOGLE_MAPS_API_KEY'){console.error('尚未在 config.js 填入 googleMapsApiKey');configMsg('地圖服務尚未開通，請稍後再來。');$('#map-fallback').classList.remove('hidden');return;}
  if(location.protocol==='file:'){configMsg('請透過已授權的網站網址開啟，不支援直接開啟本機 HTML。');return;}
  const script=document.createElement('script');script.async=true;
  script.src='https://maps.googleapis.com/maps/api/js?key='+encodeURIComponent(key)+'&loading=async&callback=initGoogleTest&v=weekly&language=zh-TW&region=TW';
  script.onerror=()=>{configMsg('地圖載入失敗，請確認網路後重新整理');$('#map-fallback').classList.remove('hidden');};
  document.head.appendChild(script);
- setTimeout(()=>{if(!state.ready)configMsg('地圖尚未就緒。請檢查網路、網站金鑰限制、API 與計費設定後重新整理。');},20000);
+ setTimeout(()=>{if(!state.ready)console.warn('20 秒內地圖未就緒：請檢查金鑰限制、API 與計費設定');configMsg('地圖還在載入中，請檢查網路連線，或重新整理頁面。');},20000);
 }
 function setPoint(lat,lng,label,reverse=true){
  if(!Number.isFinite(lat)||!Number.isFinite(lng)||Math.abs(lat)>90||Math.abs(lng)>180){locMsg('座標無效');return;}
@@ -46,7 +46,7 @@ function setPoint(lat,lng,label,reverse=true){
 async function resolveAddress(p){
  locMsg('位置已取得，正在確認附近地址…');
  try{const {results}=await timeout(state.geocoder.geocode({location:{lat:p.lat,lng:p.lng}}));if(state.point!==p)return;if(!results.length)throw Error('無地址');p.label=results[0].formatted_address;$('#address').value=p.label;$('#map-preview-status').textContent=p.label;locMsg('所選位置附近地址：'+p.label);}
- catch(e){if(state.point===p)locMsg('座標已設定，但地址查詢失敗；仍可搜尋附近餐廳。請確認 Geocoding API 設定。');}
+ catch(e){if(state.point===p)locMsg('已設定座標，但查不到地址名稱，仍可直接搜尋附近餐廳。');}
 }
 $('#locate-btn').addEventListener('click',()=>{
  if(!requireGoogle())return;if(!navigator.geolocation){locMsg('瀏覽器不支援定位，請輸入地址或地圖選點');return;}
@@ -58,9 +58,9 @@ $('#address-form').addEventListener('submit',async e=>{
  const c=q.match(/^(-?\d+(?:\.\d+)?)\s*[,，]\s*(-?\d+(?:\.\d+)?)$/);if(c){setPoint(Number(c[1]),Number(c[2]),'手動座標');return;}
  const button=$('#address-form button');button.disabled=true;const version=++state.version;locMsg('正在搜尋地址／地標…');
  try{const {results}=await timeout(state.geocoder.geocode({address:q,region:'TW'}));if(version!==state.version)return;if(!results.length)throw Error('找不到地點');const r=results[0];setPoint(r.geometry.location.lat(),r.geometry.location.lng(),r.formatted_address,false);}
- catch(e){if(version===state.version)locMsg('地址查詢失敗，請補上縣市、改用座標或地圖選點，並確認 Geocoding API 已啟用');}finally{button.disabled=false;}
+ catch(e){if(version===state.version)locMsg('找不到這個地址。請補上縣市，或改用「抓我位置」／地圖選點。');}finally{button.disabled=false;}
 });
-$('#map-btn').addEventListener('click',()=>{if(requireGoogle()){$('#inline-map').scrollIntoView({behavior:'smooth',block:'center'});locMsg('在地圖內單指拖曳選位置，選好後按「選取圖釘位置」');}});
+$('#map-btn').addEventListener('click',()=>{if(requireGoogle()){$('#inline-map').scrollIntoView({behavior:'smooth',block:'center'});locMsg('拖曳地圖移動圖釘，選好後按「選取圖釘位置」');}});
 $('#inline-select-btn').addEventListener('click',()=>{if(!requireGoogle())return;const p=state.map.getCenter();setPoint(p.lat(),p.lng(),'地圖選點');});
 document.querySelectorAll('[data-radius]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-radius]').forEach(x=>{x.classList.remove('selected');x.setAttribute('aria-pressed','false');});b.classList.add('selected');b.setAttribute('aria-pressed','true');state.radius=Number(b.dataset.radius);state.queryKey='';state.version++;}));
 function criteriaChanged(){state.lastCategory=null;state.searchBatch=0;state.version++;state.queryKey='';state.seen.clear();state.attempted.clear();state.current=null;$('#result-subtitle').textContent='條件已更新，請按「今天吃這間」重新推薦';showEmpty('條件已更新','按「今天吃這間」套用新偏好與預算');}
